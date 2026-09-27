@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CM4Stack ST7789/GT911/PWM board integration using the upstream DRM
-// panel-mipi-dbi-spi, input goodix, and pwm-backlight drivers.
-// Hardware mapping and original LCD init values: m5stack/m5stack-linux-dtoverlays.
+// CM4Stack board integration for the upstream Linux panel-mipi-dbi-spi,
+// goodix, and pwm-backlight drivers. Hardware baseline: M5Stack's
+// modules/m5stack-cm4/m5stack-cm4-overlay.dts (blob 5f96ab3d5d3c1ab4195f66453774503b8012b920).
 /dts-v1/;
 /plugin/;
 
@@ -11,15 +11,24 @@
     fragment@0 {
         target = <&gpio>;
         __overlay__ {
+            // Vendor: GT911 GPIO22 IRQ, GPIO24 reset (pull-ups).
             cm4stack_goodix_pins: cm4stack_goodix_pins {
                 brcm,pins = <22 24>;
                 brcm,function = <0 0>;
                 brcm,pull = <2 2>;
             };
 
+            // Vendor: ST7789 D/C GPIO23, reset GPIO25; GPIO output.
+            cm4stack_lcd_pins: cm4stack_lcd_pins {
+                brcm,pins = <23 25>;
+                brcm,function = <1 1>;
+                brcm,pull = <0 0>;
+            };
+
+            // Vendor: LCD brightness is PWM0 on GPIO12 ALT0.
             cm4stack_pwm_pins: cm4stack_pwm_pins {
                 brcm,pins = <12>;
-                brcm,function = <4>; // GPIO12 ALT0 = PWM0
+                brcm,function = <4>;
             };
         };
     };
@@ -31,19 +40,26 @@
             #size-cells = <0>;
             status = "okay";
 
-            spidev@0 { status = "disabled"; };
-
+            // The panel occupies SPI0 CS0; leave unrelated CS1 alone.
             cm4stack_panel: panel@0 {
-                // First compatible determines firmware filename; second matches driver.
+                // First string selects the .bin; second binds the generic driver.
                 compatible = "m5stack,cm4stack-st7789", "panel-mipi-dbi-spi";
                 reg = <0>;
-                spi-max-frequency = <40000000>; // start below vendor's 80 MHz
+                spi-max-frequency = <40000000>; // Vendor 80 MHz; start conservatively.
                 write-only;
+                format = "r5g6b5";
+                pinctrl-names = "default";
+                pinctrl-0 = <&cm4stack_lcd_pins>;
                 dc-gpios = <&gpio 23 0>;
-                reset-gpios = <&gpio 25 1>; // active low, matches vendor DT
+                reset-gpios = <&gpio 25 1>; // Vendor flag 1 = active low.
                 backlight = <&cm4stack_backlight>;
+                // Nominal 2-inch 4:3 active area (~40.6 x 30.5 mm).
+                // Approximation, not a board-vendor measurement.
+                width-mm = <41>;
+                height-mm = <31>;
 
-                // Landscape: panel firmware contains MADCTL 0xA0 (vendor FBTFT rotate 90).
+                // Vendor's native LCD is 240x320 portrait. 0x36 A0
+                // in the firmware rotates it to 320x240 landscape.
                 panel-timing {
                     hactive = <320>;
                     vactive = <240>;
@@ -65,18 +81,16 @@
             #address-cells = <1>;
             #size-cells = <0>;
             status = "okay";
-
             cm4stack_touch: touchscreen@5d {
                 compatible = "goodix,gt911";
                 reg = <0x5d>;
                 pinctrl-names = "default";
                 pinctrl-0 = <&cm4stack_goodix_pins>;
                 interrupt-parent = <&gpio>;
-                interrupts = <22 2>; // IRQ_TYPE_EDGE_FALLING
+                interrupts = <22 2>; // Vendor: falling-edge IRQ.
                 irq-gpios = <&gpio 22 0>;
                 reset-gpios = <&gpio 24 0>;
-                // Apply touchscreen-swapped-x-y / inverted-x / inverted-y
-                // only after checking real raw coordinates with evtest.
+                // Touchscreen transformations need evtest verification.
             };
         };
     };
@@ -96,16 +110,25 @@
         __overlay__ {
             cm4stack_backlight: backlight-cm4stack {
                 compatible = "pwm-backlight";
-                // Deliberately preserve the vendor's duty-cycle lookup table.
-                // Index 0 is highest DUTY, index 15 is 0 DUTY; physical
-                // luminance must be verified before changing this table.
+                // Exactly the vendor's lookup table and default index.
+                // Do NOT silently reorder: physical polarity/off state is
+                // still unverified on the CM4Stack. See README.
                 brightness-levels = <255 224 192 160 128 96 64 48
                                      40 32 24 16 12 8 6 0>;
                 default-brightness-level = <6>;
                 pwms = <&pwm 0 2500000>;
+                power-supply = <&vdd_3v3_reg>;
                 status = "okay";
             };
         };
+    };
+
+    // Match the Raspberry Pi generic mipi-dbi-spi overlay: disable the
+    // existing spidev device using a separate fragment, avoiding a sibling
+    // unit-address collision with panel@0 in the compiled overlay.
+    fragment@5 {
+        target-path = "spi0/spidev@0";
+        __overlay__ { status = "disabled"; };
     };
 
     __overrides__ {

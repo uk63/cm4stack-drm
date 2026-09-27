@@ -1,0 +1,1 @@
+`mipi-dbi-cmd` is copied without modification from notro/panel-mipi-dbi, SPDX CC0-1.0, author Noralf Trønnes. Git blob SHA: `9f15a5003ca425b1d1564a01b6ea38909b658935`. Upstream: https://github.com/notro/panel-mipi-dbi/blob/main/mipi-dbi-cmd . The top-of-file CC0 terms are retained. The project's own DTS/scripts are separate.

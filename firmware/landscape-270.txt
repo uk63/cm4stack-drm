@@ -1,4 +1,7 @@
-# Alternate landscape orientation; change only MADCTL 0xA0 -> 0x60.
+# Based on M5Stack CM4Stack vendor overlay's init/gamma, not Cardputer Zero.
+# Vendor encoded init 0x10000NN => command NN; 0x20000NN => delay NN ms.
+# FBTFT's separate gamma property is included as commands 0xE0 and 0xE1.
+# Only addition for landscape is MADCTL 0x60 (FBTFT rotate=270).
 command 0x3A 0x05
 command 0xB2 0x05 0x05 0x00 0x33 0x33
 command 0xB7 0x75
