@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// CM4Stack ST7789/GT911/PWM board integration using the upstream DRM
+// panel-mipi-dbi-spi, input goodix, and pwm-backlight drivers.
+// Hardware mapping and original LCD init values: m5stack/m5stack-linux-dtoverlays.
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2835";
+
+    fragment@0 {
+        target = <&gpio>;
+        __overlay__ {
+            cm4stack_goodix_pins: cm4stack_goodix_pins {
+                brcm,pins = <22 24>;
+                brcm,function = <0 0>;
+                brcm,pull = <2 2>;
+            };
+
+            cm4stack_pwm_pins: cm4stack_pwm_pins {
+                brcm,pins = <12>;
+                brcm,function = <4>; // GPIO12 ALT0 = PWM0
+            };
+        };
+    };
+
+    fragment@1 {
+        target = <&spi0>;
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "okay";
+
+            spidev@0 { status = "disabled"; };
+
+            cm4stack_panel: panel@0 {
+                // First compatible determines firmware filename; second matches driver.
+                compatible = "m5stack,cm4stack-st7789", "panel-mipi-dbi-spi";
+                reg = <0>;
+                spi-max-frequency = <40000000>; // start below vendor's 80 MHz
+                write-only;
+                dc-gpios = <&gpio 23 0>;
+                reset-gpios = <&gpio 25 1>; // active low, matches vendor DT
+                backlight = <&cm4stack_backlight>;
+
+                // Landscape: panel firmware contains MADCTL 0xA0 (vendor FBTFT rotate 90).
+                panel-timing {
+                    hactive = <320>;
+                    vactive = <240>;
+                    hfront-porch = <0>;
+                    hback-porch = <0>;
+                    hsync-len = <0>;
+                    vfront-porch = <0>;
+                    vback-porch = <0>;
+                    vsync-len = <0>;
+                    clock-frequency = <0>;
+                };
+            };
+        };
+    };
+
+    fragment@2 {
+        target = <&i2c0>;
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "okay";
+
+            cm4stack_touch: touchscreen@5d {
+                compatible = "goodix,gt911";
+                reg = <0x5d>;
+                pinctrl-names = "default";
+                pinctrl-0 = <&cm4stack_goodix_pins>;
+                interrupt-parent = <&gpio>;
+                interrupts = <22 2>; // IRQ_TYPE_EDGE_FALLING
+                irq-gpios = <&gpio 22 0>;
+                reset-gpios = <&gpio 24 0>;
+                // Apply touchscreen-swapped-x-y / inverted-x / inverted-y
+                // only after checking real raw coordinates with evtest.
+            };
+        };
+    };
+
+    fragment@3 {
+        target = <&pwm>;
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&cm4stack_pwm_pins>;
+            assigned-clock-rates = <1000000>;
+            status = "okay";
+        };
+    };
+
+    fragment@4 {
+        target-path = "/";
+        __overlay__ {
+            cm4stack_backlight: backlight-cm4stack {
+                compatible = "pwm-backlight";
+                // Deliberately preserve the vendor's duty-cycle lookup table.
+                // Index 0 is highest DUTY, index 15 is 0 DUTY; physical
+                // luminance must be verified before changing this table.
+                brightness-levels = <255 224 192 160 128 96 64 48
+                                     40 32 24 16 12 8 6 0>;
+                default-brightness-level = <6>;
+                pwms = <&pwm 0 2500000>;
+                status = "okay";
+            };
+        };
+    };
+
+    __overrides__ {
+        speed = <&cm4stack_panel>, "spi-max-frequency:0";
+    };
+};
