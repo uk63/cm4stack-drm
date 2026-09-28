@@ -19,6 +19,10 @@ class DtcTests(unittest.TestCase):
                                      check=True, text=True, capture_output=True).stdout
             self.assertIn('panel-mipi-dbi-spi', decoded)
             self.assertIn('goodix,gt911', decoded)
+            # dtc must resolve the timing label and all four parameter fixups.
+            self.assertIn('cm4stack_timing = "/fragment@1/__overlay__/panel@0/panel-timing";', decoded)
+            for property_name in ('hactive', 'vactive', 'width-mm', 'height-mm'):
+                self.assertIn(f'{property_name}:0\0'.encode(), target.read_bytes())
 
 
 if __name__ == '__main__':

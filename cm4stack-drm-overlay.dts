@@ -64,9 +64,9 @@
                 width-mm = <41>;
                 height-mm = <31>;
 
-                // Vendor's native LCD is 240x320 portrait. 0x36 A0
-                // in the firmware rotates it to 320x240 landscape.
-                panel-timing {
+                // Default: 320x240 landscape, matching the 90-degree firmware.
+                // Override geometry together with firmware when rotating.
+                cm4stack_timing: panel-timing {
                     hactive = <320>;
                     vactive = <240>;
                     hfront-porch = <0>;
@@ -158,5 +158,9 @@
 
     __overrides__ {
         speed = <&cm4stack_panel>, "spi-max-frequency:0";
+        hactive = <&cm4stack_timing>, "hactive:0";
+        vactive = <&cm4stack_timing>, "vactive:0";
+        width_mm = <&cm4stack_panel>, "width-mm:0";
+        height_mm = <&cm4stack_panel>, "height-mm:0";
     };
 };

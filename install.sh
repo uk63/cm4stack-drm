@@ -10,10 +10,10 @@ while (($#)); do
         --orientation) [[ $# -ge 2 ]] || { echo 'Missing orientation' >&2; exit 2; }; orientation="$2"; shift 2;;
         --root) [[ $# -ge 2 ]] || { echo 'Missing root' >&2; exit 2; }; root="${2%/}"; shift 2;;
         --dry-run) dry_run=1; shift;;
-        *) echo "Usage: sudo ./install.sh [--orientation 90|270] [--dry-run] [--root /staging/root]" >&2; exit 2;;
+        *) echo "Usage: sudo ./install.sh [--orientation 0|90|180|270] [--dry-run] [--root /staging/root]" >&2; exit 2;;
     esac
 done
-case "$orientation" in 90|270) ;; *) echo 'Orientation must be 90 or 270' >&2; exit 2;; esac
+case "$orientation" in 0|90|180|270) ;; *) echo 'Orientation must be 0, 90, 180 or 270' >&2; exit 2;; esac
 [[ -n "$root" && -d "$root" ]] || { echo 'Invalid root directory' >&2; exit 2; }
 if [[ "$root" == / && "$dry_run" == 0 && $EUID -ne 0 ]]; then
     echo 'Run with sudo when installing onto the current OS' >&2
@@ -31,7 +31,7 @@ FW="${root%/}/lib/firmware/m5stack,cm4stack-st7789.bin"
 # Validate configuration and build both artifacts BEFORE changing boot files.
 # Also permits safe re-running the installer to change the firmware orientation.
 mkdir -p build
-python3 tools/update_config.py "$CONFIG" > build/config.txt.new
+python3 tools/update_config.py "$CONFIG" --orientation "$orientation" > build/config.txt.new
 ./build.sh "$orientation"
 if [[ "$dry_run" == 1 ]]; then
     echo "Dry run OK: would install orientation $orientation onto $root"

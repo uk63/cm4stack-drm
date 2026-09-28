@@ -33,7 +33,8 @@ VENDOR_GAMMA = [
 def run_tool(orientation):
     with tempfile.TemporaryDirectory() as d:
         output = Path(d) / 'panel.bin'
-        source = ROOT / f'firmware/landscape-{orientation}.txt'
+        layout = 'portrait' if orientation in (0, 180) else 'landscape'
+        source = ROOT / f'firmware/{layout}-{orientation}.txt'
         subprocess.run([sys.executable, str(TOOL), str(output), str(source)], check=True, capture_output=True)
         data = output.read_bytes()
         report = subprocess.run([sys.executable, str(TOOL), str(output)], check=True,
@@ -61,7 +62,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(actual, UPSTREAM_BLOB)
 
     def test_vendor_initialization_and_gamma(self):
-        for orientation, madctl in ((90, 0xA0), (270, 0x60)):
+        for orientation, madctl in ((0, 0x00), (90, 0xA0), (180, 0xC0), (270, 0x60)):
             with self.subTest(orientation=orientation):
                 data, report = run_tool(orientation)
                 self.assertEqual(decode(data), VENDOR_INIT + VENDOR_GAMMA + [
