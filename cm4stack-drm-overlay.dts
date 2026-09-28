@@ -51,7 +51,13 @@
                 pinctrl-names = "default";
                 pinctrl-0 = <&cm4stack_lcd_pins>;
                 dc-gpios = <&gpio 23 0>;
-                reset-gpios = <&gpio 25 1>; // Vendor flag 1 = active low.
+                /*
+                 * The vendor FBTFT overlay uses GPIO_ACTIVE_LOW here, but
+                 * panel-mipi-dbi reset sequencing uses different logical
+                 * GPIO semantics. GPIO_ACTIVE_HIGH (flag 0) was verified on
+                 * CM4Stack: the panel leaves reset and displays correctly.
+                 */
+                reset-gpios = <&gpio 25 0>;
                 backlight = <&cm4stack_backlight>;
                 // Nominal 2-inch 4:3 active area (~40.6 x 30.5 mm).
                 // Approximation, not a board-vendor measurement.
@@ -110,14 +116,33 @@
         __overlay__ {
             cm4stack_backlight: backlight-cm4stack {
                 compatible = "pwm-backlight";
-                // Exactly the vendor's lookup table and default index.
-                // Do NOT silently reorder: physical polarity/off state is
-                // still unverified on the CM4Stack. See README.
-                brightness-levels = <255 224 192 160 128 96 64 48
-                                     40 32 24 16 12 8 6 0>;
+                /*
+                 * CM4Stack backlight is active-low:
+                 *   GPIO12 HIGH = off
+                 *   GPIO12 LOW  = on
+                 *
+                 * The vendor overlay expresses this using normal PWM
+                 * polarity and a descending lookup table. Use inverted PWM
+                 * polarity instead, and complement the vendor table so the
+                 * userspace brightness scale is monotonic:
+                 *   0 = off, 15 = maximum.
+                 *
+                 * Index 6 preserves approximately the same effective
+                 * brightness as the vendor default (~75% LED-on duty).
+                 */
+                brightness-levels = <0 31 63 95 127 159 191 207
+                                     215 223 231 239 243 247 249 255>;
                 default-brightness-level = <6>;
-                pwms = <&pwm 0 2500000>;
-                power-supply = <&vdd_3v3_reg>;
+
+                // PWM0 on GPIO12, 2.5 ms period, inverted polarity.
+                pwms = <&pwm 0 2500000 1>;
+
+                /*
+                 * No power-supply property: vdd_3v3_reg is not a dedicated
+                 * backlight supply. Without a dedicated regulator/enable GPIO,
+                 * pwm-backlight keeps PWM active at brightness 0 so the
+                 * inverted PWM output remains HIGH (off).
+                 */
                 status = "okay";
             };
         };
