@@ -5,7 +5,7 @@
 ## Canonical sources
 
 - **Hardware truth:** [M5Stack CM4Stack DTS](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/main/modules/m5stack-cm4/m5stack-cm4-overlay.dts), Git blob `5f96ab3d5d3c1ab4195f66453774503b8012b920`.
-- **Firmware generator:** [notro/panel-mipi-dbi / mipi-dbi-cmd](https://github.com/notro/panel-mipi-dbi/blob/main/mipi-dbi-cmd), Git blob `9f15a5003ca425b1d1564a01b6ea38909b658935`, CC0-1.0. An exact upstream copy is bundled under `tools/notro/` for offline builds and its blob SHA is checked before building. The old `tools/build_firmware.py` was **removed**. Pre-generated reference outputs made by notro are in `firmware/generated/`, but installation rebuilds the firmware from the text source.
+- **Firmware generator:** [notro/panel-mipi-dbi / mipi-dbi-cmd](https://github.com/notro/panel-mipi-dbi/blob/main/mipi-dbi-cmd), Git blob `9f15a5003ca425b1d1564a01b6ea38909b658935`, CC0-1.0. An exact upstream copy is bundled under `tools/notro/` for offline builds and its blob SHA is checked before building. Both `build.sh` and `install.sh` generate `build/m5stack,cm4stack-st7789.bin` from the selected orientation’s text file in `firmware/`.
 - **Kernel driver:** Raspberry Pi's stock `panel-mipi-dbi` + `mipi-dbi-spi` model. The Cardputer Zero-specific drivers, DTS and initialization `.bin` are **not** installed. See `vendor/UPSTREAM.md`.
 
 ## Source-derived hardware mapping
